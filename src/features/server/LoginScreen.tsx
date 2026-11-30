@@ -54,7 +54,7 @@ export default function LoginScreen({ auth, invitationMode = false }: LoginScree
   };
 
   return (
-    <Container className={`login-page${invitationMode ? " login-page--embedded" : ""}`} data-testid="login-page">
+    <Container className={invitationMode ? "login-page--embedded" : "login-page"} data-testid="login-page">
       <section className="login-card" aria-labelledby="login-title">
         <div className="login-card__brand">
           <span className="app__brand-mark" aria-hidden="true">

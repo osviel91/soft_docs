@@ -4257,6 +4257,8 @@ async function runServerChecks(browser, idp, apiBase, mcpBase) {
       await recipientPage.goto(`${BASE_URL}/invite/${oidcInvitation.token}`, { waitUntil: "domcontentloaded" });
       await recipientPage.getByRole("heading", { name: "Join a workspace" }).waitFor({ timeout: UI_TIMEOUT_MS });
       check("invite route renders the focused landing without the full application", await recipientPage.locator('[data-testid="app-shell"]').count() === 0);
+      const invitationLoginBox = await recipientPage.locator('[data-testid="login-page"] .login-card').boundingBox();
+      check("anonymous invitation login uses desktop card width", invitationLoginBox !== null && invitationLoginBox.width >= 400, JSON.stringify(invitationLoginBox));
       check("invite preview identifies workspace and role", (await recipientPage.locator('[data-testid="invitation-page"]').textContent()).includes("OIDC Invite Workspace") && (await recipientPage.locator('[data-testid="invitation-page"]').textContent()).includes("VIEWER"));
       await setNextIdentity(idp, viewer);
       await recipientPage.getByTestId("login-google").click();
@@ -4288,6 +4290,12 @@ async function runServerChecks(browser, idp, apiBase, mcpBase) {
       check("platform admin can find the registered invitee", Boolean(localUser));
       const approval = await apiRequest(adminPage, `/api/admin/users/${localUser.id}`, { method: "PATCH", body: JSON.stringify({ status: "ACTIVE" }) });
       check("existing account approval activates invitee", approval.status === 200);
+      await recipientPage.getByRole("button", { name: "Use an existing account" }).click();
+      await recipientPage.getByRole("button", { name: "Create a local account" }).click();
+      await recipientPage.getByTestId("login-email").fill("invitee@e2e.test");
+      await recipientPage.getByTestId("login-password").fill("Correct-Horse-Battery-9!");
+      await recipientPage.getByRole("button", { name: "Create account" }).click();
+      check("existing nonmember account receives actionable invitation guidance", (await recipientPage.getByTestId("login-error").textContent()).includes("Sign in with that account to accept the invitation."));
       await recipientPage.getByRole("button", { name: "Use an existing account" }).click();
       await recipientPage.getByTestId("login-email").fill("invitee@e2e.test");
       await recipientPage.getByTestId("login-password").fill("Correct-Horse-Battery-9!");

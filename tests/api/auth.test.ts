@@ -11,7 +11,7 @@
  * real PKCE. What is faked is only the network.
  */
 // @vitest-environment node
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -504,6 +504,31 @@ describe("the OIDC client", () => {
 });
 
 describe("local account authentication", () => {
+  it("reports only the local-credential uniqueness race as an existing account", async () => {
+    const duplicateUsers = {
+      ...dependencies.users,
+      createLocalAccount: vi.fn().mockRejectedValue(Object.assign(new Error("duplicate"), {
+        code: "23505",
+        constraint: "local_credentials_email_unique",
+      })),
+    };
+    const router = createRouter({ ...dependencies, users: duplicateUsers });
+    const duplicate = await router.handle(request("POST", "/auth/register", {
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: `race-${Date.now()}@example.test`, password: "a-secure-password-123" }),
+    }));
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body).toContain("Sign in with that account to accept the invitation.");
+
+    duplicateUsers.createLocalAccount.mockRejectedValueOnce(new Error("database unavailable"));
+    const unexpected = await router.handle(request("POST", "/auth/register", {
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: `failure-${Date.now()}@example.test`, password: "a-secure-password-123" }),
+    }));
+    expect(unexpected.status).toBe(500);
+    expect(unexpected.body).not.toContain("already exists");
+  });
+
   it("registers pending, blocks pending login, then logs in after approval", async () => {
     const router = createRouter(dependencies);
     const email = `local-${Date.now()}@example.test`;

@@ -23,4 +23,17 @@ describe("WorkspaceInvitationPage", () => {
     expect(screen.getByRole("button", { name: "Accept invitation" })).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalledWith("/api/invitations/accept", expect.anything());
   });
+
+  it("embeds the anonymous login form without the fullscreen login layout", async () => {
+    window.history.replaceState(null, "", "/invite/sdi_public.secret");
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      if (input === "/api/me") return Response.json({ user: null });
+      if (input === "/api/invitations/inspect") return Response.json({ workspaceName: "Research", role: "VIEWER", inviterName: "Lin", expiresAt: new Date(Date.now() + 10000).toISOString() });
+      throw new Error(`Unexpected request ${input}`);
+    }));
+    render(<WorkspaceInvitationPage />);
+    expect(await screen.findByRole("heading", { name: "Sign in or create an account" })).toBeInTheDocument();
+    expect(screen.getByTestId("login-page")).toHaveClass("login-page--embedded");
+    expect(screen.getByTestId("login-page")).not.toHaveClass("login-page");
+  });
 });

@@ -291,7 +291,7 @@ export function createAuthRoutes(
           return errorResponse(
             409,
             "conflict",
-            "An account with that email already exists.",
+            "An account with that email already exists. Sign in with that account to accept the invitation.",
           );
         }
         const displayName =
@@ -312,12 +312,10 @@ export function createAuthRoutes(
             authType: "local",
             requestId: correlationId(request),
           });
-        } catch {
-          return errorResponse(
-            409,
-            "conflict",
-            "An account with that email already exists.",
-          );
+        } catch (error) {
+          const databaseError = error as { code?: unknown; constraint?: unknown };
+          if (databaseError.code !== "23505" || databaseError.constraint !== "local_credentials_email_unique") throw error;
+          return errorResponse(409, "conflict", "An account with that email already exists. Sign in with that account to accept the invitation.");
         }
         return json(202, {
           status: "PENDING",
